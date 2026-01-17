@@ -1,59 +1,37 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useEffect, useTransition, useCallback } from "react";
 import { FilterBar } from "./FilterBar";
 import { CityGrid } from "./CityGrid";
-import { mockCities } from "@/data/mock-cities";
-import {
-  type FilterState,
-  type City,
-  initialFilterState,
-} from "@/types/city";
+import { getCities, getUserVotes, voteCity } from "@/app/(data)/actions";
+import { type FilterState, initialFilterState } from "@/types/city";
+import type { CityWithVotes } from "@/types/database";
 
-// 필터링 함수
-function filterCities(cities: City[], filters: FilterState): City[] {
-  return cities.filter((city) => {
-    // 예산 필터 (전체가 아닐 경우 일치 여부 확인)
-    if (filters.budget !== "전체" && city.budget !== filters.budget) {
-      return false;
-    }
-
-    // 지역 필터 (전체가 아닐 경우 일치 여부 확인)
-    if (filters.region !== "전체" && city.region !== filters.region) {
-      return false;
-    }
-
-    // 환경 필터 (다중 선택 - 선택된 환경 중 하나라도 포함되어야 함)
-    if (filters.environment.length > 0) {
-      const hasMatchingEnvironment = filters.environment.some((env) =>
-        city.environment.includes(env)
-      );
-      if (!hasMatchingEnvironment) {
-        return false;
-      }
-    }
-
-    // 계절 필터 (다중 선택 - 선택된 계절 중 하나라도 포함되어야 함)
-    if (filters.season.length > 0) {
-      const hasMatchingSeason = filters.season.some((season) =>
-        city.bestSeason.includes(season)
-      );
-      if (!hasMatchingSeason) {
-        return false;
-      }
-    }
-
-    return true;
-  });
-}
+type VoteType = "like" | "dislike";
 
 export function HomeContent() {
   const [filters, setFilters] = useState<FilterState>(initialFilterState);
+  const [cities, setCities] = useState<CityWithVotes[]>([]);
+  const [userVotes, setUserVotes] = useState<Map<string, VoteType>>(new Map());
+  const [isPending, startTransition] = useTransition();
 
-  const filteredCities = useMemo(
-    () => filterCities(mockCities, filters),
-    [filters]
-  );
+  // 필터 변경 시 데이터 가져오기
+  useEffect(() => {
+    startTransition(async () => {
+      const [citiesData, votesData] = await Promise.all([
+        getCities(filters),
+        getUserVotes(),
+      ]);
+      setCities(citiesData);
+
+      // 사용자 투표를 Map으로 변환
+      const votesMap = new Map<string, VoteType>();
+      votesData.forEach((vote) => {
+        votesMap.set(vote.city_id, vote.vote_type as VoteType);
+      });
+      setUserVotes(votesMap);
+    });
+  }, [filters]);
 
   const handleFilterChange = (newFilters: FilterState) => {
     setFilters(newFilters);
@@ -63,6 +41,63 @@ export function HomeContent() {
     setFilters(initialFilterState);
   };
 
+  // Optimistic Update를 사용한 투표 핸들러
+  const handleVote = useCallback(
+    async (cityId: string, voteType: VoteType) => {
+      const previousVote = userVotes.get(cityId);
+      const previousCities = [...cities];
+      const previousUserVotes = new Map(userVotes);
+
+      // Optimistic Update: 즉시 UI 업데이트
+      setCities((prev) =>
+        prev.map((city) => {
+          if (city.id !== cityId) return city;
+
+          let newLikes = city.likes ?? 0;
+          let newDislikes = city.dislikes ?? 0;
+
+          // 이전 투표 제거
+          if (previousVote === "like") newLikes--;
+          if (previousVote === "dislike") newDislikes--;
+
+          // 새 투표가 이전 투표와 다르면 추가
+          if (previousVote !== voteType) {
+            if (voteType === "like") newLikes++;
+            if (voteType === "dislike") newDislikes++;
+          }
+
+          return { ...city, likes: newLikes, dislikes: newDislikes };
+        })
+      );
+
+      // 사용자 투표 상태 업데이트
+      setUserVotes((prev) => {
+        const newVotes = new Map(prev);
+        if (previousVote === voteType) {
+          // 같은 버튼 다시 클릭 → 토글 해제
+          newVotes.delete(cityId);
+        } else {
+          // 다른 버튼 클릭 → 새 투표로 변경
+          newVotes.set(cityId, voteType);
+        }
+        return newVotes;
+      });
+
+      // 서버에 투표 요청
+      const result = await voteCity(cityId, voteType);
+
+      if (!result.success) {
+        // 실패 시 롤백
+        setCities(previousCities);
+        setUserVotes(previousUserVotes);
+        if (result.error) {
+          alert(result.error);
+        }
+      }
+    },
+    [cities, userVotes]
+  );
+
   return (
     <>
       <FilterBar
@@ -70,7 +105,12 @@ export function HomeContent() {
         onFilterChange={handleFilterChange}
         onReset={handleResetFilters}
       />
-      <CityGrid cities={filteredCities} />
+      <CityGrid
+        cities={cities}
+        isLoading={isPending}
+        userVotes={userVotes}
+        onVote={handleVote}
+      />
     </>
   );
 }
