@@ -22,6 +22,49 @@ export type RegionFilter = "전체" | Region;
 export type EnvironmentFilter = Environment;
 export type SeasonFilter = Season;
 
+// 필터 상태 인터페이스
+export interface FilterState {
+  budget: BudgetFilter;
+  region: RegionFilter;
+  environment: EnvironmentFilter[];
+  season: SeasonFilter[];
+}
+
+// 필터 초기값
+export const initialFilterState: FilterState = {
+  budget: "전체",
+  region: "전체",
+  environment: [],
+  season: [],
+};
+
+// 필터 옵션 상수
+export const BUDGET_OPTIONS: BudgetFilter[] = [
+  "전체",
+  "100만원 이하",
+  "100~200만원",
+  "200만원 이상",
+];
+
+export const REGION_OPTIONS: RegionFilter[] = [
+  "전체",
+  "수도권",
+  "경상도",
+  "전라도",
+  "충청도",
+  "강원도",
+  "제주도",
+];
+
+export const ENVIRONMENT_OPTIONS: EnvironmentFilter[] = [
+  "자연친화",
+  "도심선호",
+  "카페작업",
+  "코워킹 필수",
+];
+
+export const SEASON_OPTIONS: SeasonFilter[] = ["봄", "여름", "가을", "겨울"];
+
 // 도시 타입
 export interface City {
   id: string;
