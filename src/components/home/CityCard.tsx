@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Heart, MessageCircle } from "lucide-react";
+import { ThumbsUp, ThumbsDown } from "lucide-react";
 import type { City } from "@/types/city";
 
 interface CityCardProps {
@@ -47,15 +47,19 @@ export function CityCard({ city }: CityCardProps) {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon">
-            <Heart className="h-4 w-4" />
-          </Button>
-          <span className="text-sm text-muted-foreground">{city.likes}</span>
-          <Button variant="outline" size="icon">
-            <MessageCircle className="h-4 w-4" />
-          </Button>
-          <span className="text-sm text-muted-foreground">{city.dislikes}</span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon">
+              <ThumbsUp className="h-4 w-4" />
+            </Button>
+            <span className="text-sm text-muted-foreground">{city.likes}</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon">
+              <ThumbsDown className="h-4 w-4" />
+            </Button>
+            <span className="text-sm text-muted-foreground">{city.dislikes}</span>
+          </div>
         </div>
       </CardContent>
     </Card>
