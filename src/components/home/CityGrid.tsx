@@ -1,7 +1,11 @@
 import { CityCard } from "./CityCard";
-import { mockCities } from "@/data/mock-cities";
+import type { City } from "@/types/city";
 
-export function CityGrid() {
+interface CityGridProps {
+  cities: City[];
+}
+
+export function CityGrid({ cities }: CityGridProps) {
   return (
     <section className="py-12">
       <div className="container mx-auto max-w-7xl px-4">
@@ -14,11 +18,22 @@ export function CityGrid() {
         </div>
 
         {/* City Cards Grid */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {mockCities.map((city) => (
-            <CityCard key={city.id} city={city} />
-          ))}
-        </div>
+        {cities.length > 0 ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {cities.map((city) => (
+              <CityCard key={city.id} city={city} />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <p className="mb-2 text-lg font-medium text-muted-foreground">
+              조건에 맞는 도시가 없습니다
+            </p>
+            <p className="text-sm text-muted-foreground">
+              필터 조건을 변경해 보세요
+            </p>
+          </div>
+        )}
       </div>
     </section>
   );
